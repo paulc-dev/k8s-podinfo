@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-podinfo
+  labels:
+    app: k8s-podinfo
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: k8s-podinfo
+  template:
+    metadata:
+      labels:
+        app: k8s-podinfo
+    spec:
+      containers:
+        - name: http-echo
+          image: mendhak/http-https-echo:latest
+          # IfNotPresent lets us validate `kind load docker-image` — if this were
+          # left as Always, kubelet would ignore the image already loaded onto
+          # the node and re-pull from the registry every time.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: https
+              containerPort: 8443
+          env:
+            # Without this, process.env is never attached to the echo response —
+            # the env vars below would be set on the container but invisible to callers.
+            - name: ECHO_INCLUDE_ENV_VARS
+              value: "true"
+            - name: CUSTOM_HEADER_MESSAGE
+              value: "Hello from local Kind cluster"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
